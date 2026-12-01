@@ -8,6 +8,7 @@ export default defineConfig({
     poolOptions: { forks: { maxForks: 3, minForks: 1 } },
     env: {
       NODE_ENV: 'test',
+      MIN_GROUP_SIZE: '5', // the privacy suppression tests run with the strict setting; the app default is 1
       LOG_LEVEL: 'silent',
       JWT_ACCESS_SECRET: 'test-access-secret-change-me-123456',
     },
