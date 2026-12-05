@@ -1,0 +1,102 @@
+/*
+ * TeamPulse design tokens  -  DRAFT for review (ROADMAP Q17).
+ *
+ * This is the only place colours, type, spacing and radii are defined. Components use these variables and
+ * never hard-code values, so changing the look of the whole app means editing this file only.
+ *
+ * Direction: calm and trustworthy (wellness + corporate). Teal as the single brand colour, warm neutral
+ * greys, restrained status colours. Light and dark themes follow the OS setting.
+ * Contrast: body text and primary buttons meet WCAG AA (4.5:1) in both themes.
+ */
+
+:root {
+  /* Brand */
+  --color-primary: #0f766e;
+  --color-primary-hover: #115e59;
+  --color-primary-soft: #ccfbf1; /* tinted backgrounds: selected nav item, chips */
+  --color-on-primary: #ffffff;
+
+  /* Surfaces and text */
+  --color-bg: #f6f7f6; /* page */
+  --color-surface: #ffffff; /* cards, navbar, inputs */
+  --color-surface-muted: #eef1ef; /* table headers, hovers, skeletons */
+  --color-border: #d8dedb;
+  --color-text: #1b2422;
+  --color-text-muted: #55625e;
+
+  /* Status (each has a strong colour for text/borders and a soft one for backgrounds) */
+  --color-success: #15803d;
+  --color-success-soft: #dcfce7;
+  --color-warning: #a16207;
+  --color-warning-soft: #fef3c7;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fee2e2;
+  --color-info: #1d4ed8;
+  --color-info-soft: #dbeafe;
+
+  /* Focus ring (visible on every background, never removed) */
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-primary) 45%, transparent);
+
+  /* Typography: system font stack, no web-font download */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-bold: 700;
+  --leading: 1.5;
+
+  /* Spacing scale (4px base) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-8: 3rem;
+
+  /* Shape and depth */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06);
+  --shadow-md: 0 4px 14px rgb(0 0 0 / 0.08);
+
+  /* Layout */
+  --sidebar-width: 15rem;
+  --navbar-height: 3.5rem;
+  --content-max: 72rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-primary: #2dd4bf;
+    --color-primary-hover: #5eead4;
+    --color-primary-soft: #134e4a;
+    --color-on-primary: #042f2e;
+
+    --color-bg: #0f1514;
+    --color-surface: #172120;
+    --color-surface-muted: #1f2b29;
+    --color-border: #2c3b38;
+    --color-text: #e8efed;
+    --color-text-muted: #9fb0ab;
+
+    --color-success: #4ade80;
+    --color-success-soft: #14532d;
+    --color-warning: #fbbf24;
+    --color-warning-soft: #422006;
+    --color-danger: #f87171;
+    --color-danger-soft: #450a0a;
+    --color-info: #60a5fa;
+    --color-info-soft: #172554;
+
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 4px 14px rgb(0 0 0 / 0.5);
+  }
+}
