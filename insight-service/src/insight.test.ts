@@ -117,22 +117,19 @@ describe('insight API: authorization and privacy', () => {
     }
   });
 
-  it('team summary: members, the managing manager, and admins only', async () => {
+  it('team summary: the managing manager and admins only, never an employee', async () => {
     const url = `/api/insights/teams/${TEAM_BIG}/summary`;
     expect((await request(app).get(url).set(auth('employee'))).status).toBe(403);
+    // being a member of the team is not enough for an employee
+    expect((await request(app).get(url).set(auth('employee', { teamIds: [TEAM_BIG] }))).status).toBe(403);
     expect((await request(app).get(url).set(auth('manager', { managedTeamIds: [TEAM_SMALL] }, BOSS))).status).toBe(403);
-    expect((await request(app).get(url).set(auth('employee', { teamIds: [TEAM_BIG] }))).status).toBe(200);
     expect((await request(app).get(url).set(auth('manager', { managedTeamIds: [TEAM_BIG] }, BOSS))).status).toBe(200);
     expect((await request(app).get(url).set(auth('admin', {}, BOSS))).status).toBe(200);
   });
 
-  it('PRIVACY: no manager/admin/employee response for a team ever contains a user id or per-user data', async () => {
+  it('PRIVACY: no manager/admin response for a team ever contains a user id or per-user data', async () => {
     const url = `/api/insights/teams/${TEAM_BIG}/summary?granularity=day`;
-    const variants = [
-      auth('manager', { managedTeamIds: [TEAM_BIG] }, BOSS),
-      auth('admin', {}, BOSS),
-      auth('employee', { teamIds: [TEAM_BIG] }, uid(2)),
-    ];
+    const variants = [auth('manager', { managedTeamIds: [TEAM_BIG] }, BOSS), auth('admin', {}, BOSS)];
     for (const headers of variants) {
       const res = await request(app).get(url).set(headers);
       const text = JSON.stringify(res.body);
@@ -158,7 +155,7 @@ describe('insight API: authorization and privacy', () => {
     expect(res.body.data.series).toBeUndefined();
   });
 
-  it('dashboard is role-aware: manager and employee get own data plus team aggregates, admin team aggregates only', async () => {
+  it('dashboard is role-aware: manager gets own data plus team aggregates, employee own data only, admin team aggregates only', async () => {
     const mgr = await request(app).get('/api/insights/dashboard').set(auth('manager', { managedTeamIds: [TEAM_BIG, TEAM_SMALL], teamNames: { [TEAM_BIG]: 'Alpha' } }, BOSS));
     expect(mgr.body.data.me).toMatchObject({ totalCompletions: expect.any(Number) });
     expect(mgr.body.data.teams).toHaveLength(2);
@@ -166,7 +163,7 @@ describe('insight API: authorization and privacy', () => {
     expect(mgr.body.data.teams[1]).toMatchObject({ suppressed: true });
     const emp = await request(app).get('/api/insights/dashboard').set(auth('employee', { teamIds: [TEAM_BIG] }, uid(1)));
     expect(emp.body.data.me.totalCompletions).toBe(2);
-    expect(emp.body.data.teams).toHaveLength(1);
+    expect(emp.body.data.teams).toEqual([]); // employees never receive team analytics
     const adm = await request(app).get('/api/insights/dashboard').set(auth('admin', { teamIds: [TEAM_BIG] }, uid(2)));
     expect(adm.body.data.me).toBeUndefined();
   });

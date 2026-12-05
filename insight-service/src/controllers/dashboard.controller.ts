@@ -7,13 +7,14 @@ import { parseRange } from './analytics.controller';
 
 // teams shown on the dashboard depend on the role
 function dashboardTeamIds(u: AuthUser): string[] {
-  if (u.role === 'employee') return u.teamIds;
+  // employees never get team analytics
+  if (u.role === 'employee') return [];
   // admins also see the teams they belong to
   const ids = u.role === 'admin' ? [...u.managedTeamIds, ...u.teamIds] : u.managedTeamIds;
   return [...new Set(ids)];
 }
 
-// employee: own data + own teams, manager: own data + managed teams, admin: teams only
+// employee: own data only, manager: own data + managed teams, admin: teams only
 export async function dashboard(req: Request, res: Response) {
   const u = req.user!;
   const { range, activityType, granularity } = parseRange(req);

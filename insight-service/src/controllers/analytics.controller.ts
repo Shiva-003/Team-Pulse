@@ -34,12 +34,12 @@ export async function mySummary(req: Request, res: Response) {
   return ApiResponse.ok(res, summarizeUser(agg, range, granularity));
 }
 
-// members, the team's manager and admins (summarizeTeam hides small groups)
+// the team's manager and admins only; employees see their own analytics (mySummary), never a team's
 export async function teamSummary(req: Request, res: Response) {
   const { teamId } = teamParam.parse(req.params);
   const u = req.user!;
-  const allowed = u.role === 'admin' || u.teamIds.includes(teamId) || u.managedTeamIds.includes(teamId);
-  if (!allowed) throw ApiError.forbidden('You do not have access to this team');
+  const allowed = u.role === 'admin' || (u.role === 'manager' && u.managedTeamIds.includes(teamId));
+  if (!allowed) throw ApiError.forbidden('Team analytics are only available to managers and admins');
   const { range, activityType, granularity } = parseRange(req);
   const agg = await deps.store.getTeamAggregate(teamId, range.from, range.to, activityType);
   return ApiResponse.ok(res, summarizeTeam(teamId, agg, range, granularity));
