@@ -216,6 +216,94 @@ describe('joining', () => {
   });
 });
 
+describe('checking in for today', () => {
+  const url = `/api/challenges/${CID}/check-in`;
+  const fakeTx = () => m.withTransaction.mockImplementation(async (fn) => fn({} as never));
+
+  beforeEach(() => {
+    fakeTx();
+    m.findChallenge.mockResolvedValue(challenge());
+    m.listParticipants.mockResolvedValue([part(ME, 'Ann', 4)]);
+    m.recordCheckIn.mockResolvedValue(true);
+    m.addPoint.mockResolvedValue(5);
+    m.listCheckInDays.mockResolvedValue(['2026-05-10', '2026-05-09', '2026-05-08']);
+    m.listBadgeRulesFor.mockResolvedValue([]);
+  });
+
+  it('joining alone scores nothing and does not count as a check-in', async () => {
+    m.addParticipant.mockResolvedValue(true);
+    expect((await request(app).post(`/api/challenges/${CID}/join`).set(auth('employee'))).status).toBe(200);
+    expect(m.addPoint).not.toHaveBeenCalled();
+    expect(m.recordCheckIn).not.toHaveBeenCalled();
+  });
+
+  it('adds one point for today and reports the streak', async () => {
+    const res = await request(app).post(url).set(auth('employee'));
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ challengeId: CID, checkedInToday: true, alreadyCheckedIn: false, score: 5, streak: 3, newBadges: [] });
+    expect(m.recordCheckIn.mock.calls[0]!.slice(1)).toEqual([CID, ME, '2026-05-10']);
+    expect(m.addPoint).toHaveBeenCalledTimes(1);
+  });
+
+  it('is safe to repeat: a second check-in on the same day adds nothing', async () => {
+    m.recordCheckIn.mockResolvedValue(false);
+    const res = await request(app).post(url).set(auth('employee'));
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ checkedInToday: true, alreadyCheckedIn: true, score: 4 });
+    expect(m.addPoint).not.toHaveBeenCalled();
+    expect(publisher.events).toHaveLength(0);
+  });
+
+  it('awards a badge the check-in earns and publishes BadgeAwarded', async () => {
+    m.listBadgeRulesFor.mockResolvedValue([
+      { id: 'r1', challenge_id: CID, name: 'Five points', metric: 'completions', threshold: 5 },
+      { id: 'r2', challenge_id: CID, name: 'Week streak', metric: 'streak', threshold: 7 },
+    ]);
+    m.awardBadge.mockResolvedValue(true);
+    const res = await request(app).post(url).set(auth('employee'));
+    expect(res.body.data.newBadges).toEqual(['Five points']);
+    expect(publisher.events[0]).toMatchObject({ type: 'BadgeAwarded', data: { userId: ME, badgeName: 'Five points' } });
+  });
+
+  it('a broken streak starts again at 1', async () => {
+    m.listCheckInDays.mockResolvedValue(['2026-05-10', '2026-05-08']);
+    expect((await request(app).post(url).set(auth('employee'))).body.data.streak).toBe(1);
+  });
+
+  it('you must have joined first', async () => {
+    m.listParticipants.mockResolvedValue([part('someone-else', 'Bob', 2)]);
+    expect((await request(app).post(url).set(auth('employee'))).status).toBe(409);
+    expect(m.recordCheckIn).not.toHaveBeenCalled();
+  });
+
+  it('admins cannot check in', async () => {
+    expect((await request(app).post(url).set(auth('admin'))).status).toBe(403);
+  });
+
+  it('refuses challenges that have not started or have ended', async () => {
+    deps.now = () => new Date('2026-04-20T10:00:00Z');
+    expect((await request(app).post(url).set(auth('employee'))).status).toBe(400);
+    deps.now = () => new Date('2026-07-01T00:00:00Z');
+    expect((await request(app).post(url).set(auth('employee'))).status).toBe(400);
+    expect(m.recordCheckIn).not.toHaveBeenCalled();
+  });
+
+  it('hides challenges of other teams and needs a login', async () => {
+    m.findChallenge.mockResolvedValue(challenge({ team_id: TEAM2 }));
+    expect((await request(app).post(url).set(auth('employee'))).status).toBe(404);
+    expect((await request(app).post(url)).status).toBe(401);
+  });
+
+  it('the challenge detail tells a participant whether they already checked in today', async () => {
+    m.listBadgesForUser.mockResolvedValue([]);
+    m.hasCheckedIn.mockResolvedValue(true);
+    const res = await request(app).get(`/api/challenges/${CID}`).set(auth('employee'));
+    expect(res.body.data.me).toMatchObject({ score: 4, checkedInToday: true });
+    m.listParticipants.mockResolvedValue([part('someone-else', 'Bob', 2)]);
+    expect((await request(app).get(`/api/challenges/${CID}`).set(auth('employee'))).body.data.me).toBeNull();
+  });
+});
+
 describe('leaderboard privacy', () => {
   beforeEach(() => {
     m.findChallenge.mockResolvedValue(challenge());

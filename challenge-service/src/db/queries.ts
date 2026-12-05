@@ -313,6 +313,64 @@ export async function applyActivity(
   }));
 }
 
+// "Done for today" check-ins
+
+// true the first time this person checks in to this challenge on this day
+export async function recordCheckIn(
+  client: PoolClient,
+  challengeId: string,
+  userId: string,
+  day: string,
+): Promise<boolean> {
+  const res = await client.query(
+    `INSERT INTO challenge_checkins (challenge_id, user_id, checked_on) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+    [challengeId, userId, day],
+  );
+  return (res.rowCount ?? 0) > 0;
+}
+
+// +1 point for the participant, returns the new score
+export async function addPoint(
+  client: PoolClient,
+  challengeId: string,
+  userId: string,
+): Promise<number> {
+  const { rows } = await client.query<{ score: number }>(
+    `UPDATE challenge_participants SET score = score + 1, last_scored_at = now()
+      WHERE challenge_id = $1 AND user_id = $2 RETURNING score`,
+    [challengeId, userId],
+  );
+  return rows[0]!.score;
+}
+
+// the person's check-in days up to and including `day`, newest first
+export async function listCheckInDays(
+  client: PoolClient,
+  challengeId: string,
+  userId: string,
+  day: string,
+): Promise<string[]> {
+  const { rows } = await client.query<{ d: string }>(
+    `SELECT to_char(checked_on, 'YYYY-MM-DD') AS d FROM challenge_checkins
+      WHERE challenge_id = $1 AND user_id = $2 AND checked_on <= $3
+      ORDER BY checked_on DESC LIMIT 400`,
+    [challengeId, userId, day],
+  );
+  return rows.map((r) => r.d);
+}
+
+export async function hasCheckedIn(
+  challengeId: string,
+  userId: string,
+  day: string,
+): Promise<boolean> {
+  const { rows } = await query(
+    `SELECT 1 FROM challenge_checkins WHERE challenge_id = $1 AND user_id = $2 AND checked_on = $3`,
+    [challengeId, userId, day],
+  );
+  return rows.length > 0;
+}
+
 export async function listBadgeRulesFor(
   client: PoolClient,
   challengeIds: string[],

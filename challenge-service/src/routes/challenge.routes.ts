@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   addBadgeRule,
+  checkIn,
   createChallenge,
   deleteChallenge,
   getChallenge,
@@ -26,6 +27,7 @@ challengeRouter.delete('/:id', authorize('manager', 'admin'), h(deleteChallenge)
 challengeRouter.post('/:id/badge-rules', authorize('manager', 'admin'), h(addBadgeRule));
 challengeRouter.post('/:id/join', h(join));
 challengeRouter.delete('/:id/join', h(leave));
+challengeRouter.post('/:id/check-in', h(checkIn));
 challengeRouter.get('/:id/leaderboard', h(leaderboard));
 
 export const internalRouter = Router();

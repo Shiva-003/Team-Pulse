@@ -5,6 +5,7 @@ import { newEvent } from '../events/publisher';
 import type { ChallengeCreated } from '../events/types';
 import { logger } from '../logger';
 import { challengeStatus, individualBoard, teamBoard, winners } from '../services/leaderboard.service';
+import { checkInToday } from '../services/progress.service';
 import type { AuthUser } from '../types/auth';
 import { ApiError } from '../utils/ApiError';
 import { ApiResponse } from '../utils/ApiResponse';
@@ -82,7 +83,14 @@ export async function getChallenge(req: Request, res: Response) {
   return ApiResponse.ok(res, {
     ...view(c, today, u),
     badgeRules: rules.map((r) => ({ id: r.id, name: r.name, metric: r.metric, threshold: r.threshold })),
-    me: mine ? { score: mine.score, badges: await db.listBadgesForUser(c.id, u.id) } : null,
+    me: mine
+      ? {
+          score: mine.score,
+          badges: await db.listBadgesForUser(c.id, u.id),
+          // lets the frontend show "Done for today" instead of the check-in button
+          checkedInToday: await db.hasCheckedIn(c.id, u.id, today),
+        }
+      : null,
     winners: winnerList,
   });
 }
@@ -189,6 +197,30 @@ export async function join(req: Request, res: Response) {
     teamName: teamId ? (u.teamNames[teamId] ?? null) : null,
   });
   return ApiResponse.ok(res, { challengeId: c.id, joined: true, alreadyJoined: !added, teamId });
+}
+
+// "I did it today": joining only enrols you, points come from checking in (or from habit completions)
+export async function checkIn(req: Request, res: Response) {
+  const u = req.user!;
+  if (u.role === 'admin') throw ApiError.forbidden('Admins cannot take part in challenges');
+  const c = await load(req);
+  const today = toDay(deps.now());
+  const status = challengeStatus(c.start_date, c.end_date, today);
+  if (status === 'upcoming') throw ApiError.badRequest('This challenge has not started yet');
+  if (status === 'completed') throw ApiError.badRequest('This challenge has ended');
+
+  const mine = (await db.listParticipants(c.id)).find((p) => p.user_id === u.id);
+  if (!mine) throw ApiError.conflict('Join this challenge before checking in');
+
+  const result = await checkInToday({ id: c.id, title: c.title }, u.id, today);
+  return ApiResponse.ok(res, {
+    challengeId: c.id,
+    checkedInToday: true,
+    alreadyCheckedIn: !result.recorded,
+    score: result.score ?? mine.score,
+    streak: result.streak,
+    newBadges: result.newBadges,
+  });
 }
 
 export async function leave(req: Request, res: Response) {

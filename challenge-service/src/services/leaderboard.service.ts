@@ -1,4 +1,5 @@
 import type { BadgeRuleRow, ParticipantRow } from '../db/queries';
+import { addDays } from '../utils/dates';
 
 // ranking, status and badge logic (no database needed)
 
@@ -88,6 +89,18 @@ export function teamBoard(participants: ParticipantRow[]) {
 export function winners<T extends { rank: number; score: number }>(board: T[], status: ChallengeStatus): T[] {
   if (status !== 'completed') return [];
   return board.filter((e) => e.rank === 1 && e.score > 0);
+}
+
+// consecutive check-in days ending on `today`; `daysNewestFirst` are yyyy-mm-dd strings
+export function checkInStreak(daysNewestFirst: string[], today: string): number {
+  let streak = 0;
+  let expected = today;
+  for (const day of daysNewestFirst) {
+    if (day !== expected) break;
+    streak += 1;
+    expected = addDays(expected, -1);
+  }
+  return streak;
 }
 
 // rules met by the current score and streak

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BadgeRuleRow, ParticipantRow } from './db/queries';
-import { challengeStatus, evaluateBadges, individualBoard, teamBoard, winners } from './services/leaderboard.service';
+import { challengeStatus, checkInStreak, evaluateBadges, individualBoard, teamBoard, winners } from './services/leaderboard.service';
 
 const p = (name: string, score: number, team: string | null, at?: string): ParticipantRow => ({
   user_id: `id-${name}`,
@@ -74,6 +74,20 @@ describe('winners', () => {
   });
   it('requires a non-zero score', () => {
     expect(winners([{ rank: 1, score: 0 }], 'completed')).toEqual([]);
+  });
+});
+
+describe('checkInStreak', () => {
+  it('counts consecutive days ending today', () => {
+    expect(checkInStreak(['2026-05-10', '2026-05-09', '2026-05-08'], '2026-05-10')).toBe(3);
+  });
+  it('stops at the first gap', () => {
+    expect(checkInStreak(['2026-05-10', '2026-05-08'], '2026-05-10')).toBe(1);
+  });
+  it('is 0 when today is missing and works across a month end', () => {
+    expect(checkInStreak(['2026-05-09'], '2026-05-10')).toBe(0);
+    expect(checkInStreak(['2026-06-01', '2026-05-31', '2026-05-30'], '2026-06-01')).toBe(3);
+    expect(checkInStreak([], '2026-05-10')).toBe(0);
   });
 });
 

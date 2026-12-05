@@ -147,6 +147,17 @@ CREATE TABLE IF NOT EXISTS challenge.challenge_participants (
 );
 CREATE INDEX IF NOT EXISTS idx_participants_user ON challenge.challenge_participants(user_id);
 
+-- "Done for today" check-ins: one row per person, challenge and day (a second tap the same day changes nothing).
+-- Leaving a challenge removes its check-ins together with the score.
+CREATE TABLE IF NOT EXISTS challenge.challenge_checkins (
+  challenge_id UUID NOT NULL,
+  user_id      UUID NOT NULL,
+  checked_on   DATE NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (challenge_id, user_id, checked_on),
+  FOREIGN KEY (challenge_id, user_id) REFERENCES challenge.challenge_participants(challenge_id, user_id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS challenge.badge_rules (
   id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   challenge_id UUID NOT NULL REFERENCES challenge.challenges(id) ON DELETE CASCADE,
