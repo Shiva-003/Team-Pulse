@@ -6,7 +6,7 @@ use File > Export as to get a PNG, SVG or PDF.
 
 ## AWS (target deployment, region `ap-south-1`)
 
-![AWS Event Architecture](network-diagrams\01-AWS-Event-Architecture.svg)
+![AWS Event Architecture](network-diagrams/01-AWS-Event-Architecture.svg)
 
 ### How a request travels
 
@@ -49,7 +49,7 @@ DynamoDB and CloudWatch through the NAT gateway. S3 uses a free gateway endpoint
 
 ## Local (Docker Compose)
 
-![Docker Compose Network](network-diagrams\02-Docker-Compose-Network.svg)
+![Docker Compose Network](network-diagrams/02-Docker-Compose-Network.svg)
 
 | What | Where |
 |---|---|

@@ -24,7 +24,7 @@ Accounts are created by an admin (or seeded). There is no self-registration.
 
 ## Architecture
 
-![Teampulse Event Architecture](images\01-Teampulse-AWS-Event-Architecture.svg)
+![Teampulse Event Architecture](images/01-Teampulse-AWS-Event-Architecture.svg)
 
 * **Browser to services.** The SPA only calls `/api/...` on its own origin. Locally Vite forwards each prefix to a
   service port; on AWS CloudFront sends `/api/*` to an Application Load Balancer that routes by path. The access
@@ -53,7 +53,7 @@ the shared plumbing (`utils`, `middleware`, `config`) so it can be deployed on i
 
 ### What happens when someone marks a habit done
 
-![Teampulse Sequence Diagram](images\02-Teampulse-Sequence-Diagram.svg)
+![Teampulse Sequence Diagram](images/02-Teampulse-Sequence-Diagram.svg)
 
 ### Recommendation microservice
 
