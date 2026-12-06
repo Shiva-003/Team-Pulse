@@ -14,11 +14,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
     "test:watch": "vitest",
-    "seed": "npm run seed -w identity-service",
-    "smoke": "node scripts/smoke.mjs",
-    "security": "node scripts/security.mjs",
-    "load": "node scripts/load.mjs",
-    "demo:recommendations": "node scripts/demo-recommendations.mjs"
+    "seed": "npm run seed -w identity-service"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
