@@ -116,6 +116,29 @@ test.describe('Employee: challenge', () => {
     await expect(page.getByRole('button', { name: 'Individuals' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('"Mark today as done" adds one point, once a day', async ({ page }) => {
+    await login(page, USERS.employee);
+    await page.goto('/challenges');
+    await page.getByText(challengeTitle).first().click();
+    const points = async () =>
+      Number(
+        (await page.getByText(/You are taking part · \d+ points/).innerText()).match(/(\d+) points/)![1],
+      );
+    await expect(page.getByText(/You are taking part/)).toBeVisible();
+    const before = await points();
+
+    await page.getByRole('button', { name: 'Mark today as done' }).click();
+    await expect(page.getByText('✓ Done for today')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mark today as done' })).toHaveCount(0);
+    expect(await points()).toBe(before + 1);
+
+    // a reload still knows it is done, and cannot be done twice
+    await page.reload();
+    await expect(page.getByText('✓ Done for today')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mark today as done' })).toHaveCount(0);
+    expect(await points()).toBe(before + 1);
+  });
+
   test('employee cannot create challenges', async ({ page }) => {
     await login(page, USERS.employee);
     await page.goto('/challenges');
@@ -155,6 +178,16 @@ test.describe('Privacy', () => {
     await page.goto('/analytics');
     await expect(page.getByText(/People contributing|No activity has been logged/).first()).toBeVisible();
     await expect(page.getByText(/hidden until at least/i)).toHaveCount(0);
+  });
+
+  test('an employee sees only their own analytics, never team results', async ({ page }) => {
+    await login(page, USERS.employee);
+    await page.goto('/analytics');
+    await expect(page.getByRole('heading', { name: 'Your activity' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Team results' })).toHaveCount(0);
+    await page.goto('/dashboard');
+    await expect(page.getByRole('heading', { name: 'Your consistency' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^(Your team|Teams)$/ })).toHaveCount(0);
   });
 
   test('manager cannot open the individual standings through the page', async ({ page }) => {
