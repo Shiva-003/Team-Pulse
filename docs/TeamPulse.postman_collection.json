@@ -1,0 +1,1905 @@
+{
+  "info": {
+    "name": "TeamPulse API",
+    "description": "TeamPulse API 1.0.0. Generated from docs/openapi.yaml. Run \"Identity > Log in\" first; its test script stores the access token in {{token}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5173"
+    },
+    {
+      "key": "serviceBase",
+      "value": "http://localhost:4001",
+      "description": "Only for /health and /internal/*: the port of the service to call"
+    },
+    {
+      "key": "internalKey",
+      "value": "change-me-internal-key-0000",
+      "description": "INTERNAL_API_KEY from .env"
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Identity",
+      "item": [
+        {
+          "name": "Log in with email and password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Public (no token needed). Returns an access token and the user profile in the body and sets the httpOnly\n`tp_refresh` cookie. Unknown email, wrong password and deactivated account all answer the same 401\n(\"Invalid email or password\") so accounts cannot be enumerated. Rate limited more strictly than other endpoints.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"alpha1@teampulse.local\",\n  \"password\": \"ChangeMe123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.success) { pm.collectionVariables.set(\"token\", body.data.accessToken); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rotate the refresh token and get a new access token",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Authenticated by the httpOnly `tp_refresh` cookie only (no body, no Bearer token). The old refresh token is\nrevoked and a new cookie is set (rotation). Presenting an already used token revokes every session of that user\n(\"reuse detected\", possible theft). Answers 401 when the cookie is missing, unknown, expired, reused, or the\naccount was deactivated; in those cases the cookie is cleared. Rate limited more strictly than other endpoints.\n"
+          }
+        },
+        {
+          "name": "Log out (revoke the refresh token)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Public: the refresh cookie, if present, identifies the session to revoke. Always answers 200, clears the\ncookie, and is safe to call when already logged out. The access token stays valid until it expires (15 minutes).\n"
+          }
+        },
+        {
+          "name": "Current user profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Any authenticated user. Returns the caller's profile with team memberships. 401 if the account was deactivated."
+          }
+        },
+        {
+          "name": "Update own name or password",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "profile"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Any authenticated user, own account only. Send `fullName`, or `currentPassword` together with `newPassword`\n(or both). Changing the password revokes every refresh token, signs out other sessions, and returns a fresh\nsession (access token and new cookie) with message \"Password changed\"; otherwise the updated profile is\nreturned. A wrong `currentPassword` answers 400.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Alpha Employee One\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List users (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": "Page number, starting at 1."
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20",
+                  "disabled": true,
+                  "description": "Items per page."
+                },
+                {
+                  "key": "role",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Only users with this role."
+                },
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Case-insensitive search in email and full name (1 to 100 characters)."
+                }
+              ],
+              "variable": []
+            },
+            "description": "Admin only. Paged list of all users, newest first, optionally filtered by role or a search text on name or email."
+          }
+        },
+        {
+          "name": "Create a user (admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Admin only. Creates a user with a role and an initial password, and optionally adds them to teams. Email is stored lower-cased and must be unique (409). Unknown team ids answer 400.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"new.hire@teampulse.local\",\n  \"fullName\": \"New Hire\",\n  \"role\": \"employee\",\n  \"password\": \"a-strong-initial-password\",\n  \"teamIds\": [\n    \"f42b2717-ea47-4e6b-a790-0cd6ff75ca79\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get one user (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "User id."
+                }
+              ]
+            },
+            "description": "Admin only. Returns the user with team memberships (same shape as `/api/auth/me`)."
+          }
+        },
+        {
+          "name": "Update a user (admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "User id."
+                }
+              ]
+            },
+            "description": "Admin only. Change name, role, active flag or reset the password. Deactivating a user or resetting their\npassword revokes their sessions. An admin cannot deactivate or demote their own account (400).\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"manager\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List teams",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Any authenticated user. Admins see every team; everyone else sees the teams they belong to or manage. Not paged: returns a plain array ordered by name."
+          }
+        },
+        {
+          "name": "Create a team (admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Admin only. Team names are unique (409). `managerId`, when given, must be an active manager or admin (400).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Team Gamma\",\n  \"managerId\": \"5fc15e32-8527-46d7-9f81-156105a7565a\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Rename a team or change its manager (admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Team id."
+                }
+              ]
+            },
+            "description": "Admin only. `managerId: null` removes the manager. Names are unique (409).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Team Alpha (Pune)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List team members",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/:id/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                ":id",
+                "members"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Team id."
+                }
+              ]
+            },
+            "description": "Admins, members of the team, and the team's manager. Others get 403 (also for a team that does not exist). Returns name, email and role only, never any wellness data."
+          }
+        },
+        {
+          "name": "Add a member to a team",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/:id/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                ":id",
+                "members"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Team id."
+                }
+              ]
+            },
+            "description": "Admins, or the manager of that team (managers can only manage their own team, otherwise 403). The user must be active and not an admin (400). Adding an existing member is idempotent and still answers 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"2e624724-27d0-4d31-8ed9-ebd538aa142b\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List users that can be added to a team",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/:id/candidates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                ":id",
+                "candidates"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Team id."
+                }
+              ]
+            },
+            "description": "Admins, or the manager of that team (others, including employees, get 403). Active users who are not yet in the team, for the member picker. Name, email and role only."
+          }
+        },
+        {
+          "name": "Remove a member from a team",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/:id/members/:userId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                ":id",
+                "members",
+                ":userId"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Team id."
+                },
+                {
+                  "key": "userId",
+                  "value": "",
+                  "description": "The member to remove."
+                }
+              ]
+            },
+            "description": "Admins, or the manager of that team (otherwise 403). 404 if the user is not a member."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Habits and goals",
+      "item": [
+        {
+          "name": "List habits visible to the caller",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/habits",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "habits"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": "Page number, starting at 1."
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20",
+                  "disabled": true,
+                  "description": "Items per page."
+                },
+                {
+                  "key": "activityType",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Only this activity type."
+                },
+                {
+                  "key": "scope",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Only habits with this scope."
+                },
+                {
+                  "key": "isActive",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Filter by active (`true`) or archived (`false`) habits."
+                }
+              ],
+              "variable": []
+            },
+            "description": "Any authenticated user. Returns the caller's own habits (private and team) plus team habits of the teams the\ncaller belongs to or manages. Admins additionally see the team habits of every team. **Private habits of other\npeople are never returned, not even to admins.** Newest first.\n"
+          }
+        },
+        {
+          "name": "Create a habit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/habits",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "habits"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Any authenticated user. `scope: private` (default) is visible to the owner only. `scope: team` requires a\n`teamId` of a team the caller belongs to or manages (admins may use any team); otherwise 403. `teamId` is not\nallowed on private habits (400). Scope and team cannot be changed afterwards.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Evening walk\",\n  \"description\": \"30 minutes after dinner\",\n  \"activityType\": \"steps\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get one habit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/habits/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "habits",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Habit id."
+                }
+              ]
+            },
+            "description": "The owner, members/managers of the habit's team, and admins (team habits only). A habit the caller may not view answers 404, not 403, so its existence stays hidden."
+          }
+        },
+        {
+          "name": "Update a habit",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/habits/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "habits",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Habit id."
+                }
+              ]
+            },
+            "description": "The owner, or an admin for team habits. Someone who can see the habit but not change it gets 403; someone who cannot see it gets 404. Only `title`, `description`, `activityType` and `isActive` can change (unknown fields are rejected with 400). Set `isActive: false` to archive: archived habits cannot be completed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete a habit",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/habits/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "habits",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Habit id."
+                }
+              ]
+            },
+            "description": "The owner, or an admin for team habits. 403 if visible but not deletable, 404 if not visible."
+          }
+        },
+        {
+          "name": "List my goals",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/goals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "goals"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": "Page number, starting at 1."
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20",
+                  "disabled": true,
+                  "description": "Items per page."
+                }
+              ],
+              "variable": []
+            },
+            "description": "Any authenticated user. Goals are strictly private: only the caller's own goals are returned, not even for admins."
+          }
+        },
+        {
+          "name": "Create a goal",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/goals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "goals"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Any authenticated user. A goal is \"complete N activities (optionally of one type) between two dates\". `endDate` must be on or after `startDate`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"20 workouts in December\",\n  \"activityType\": \"exercise\",\n  \"targetCount\": 20,\n  \"startDate\": \"2026-12-01\",\n  \"endDate\": \"2026-12-31\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get one of my goals",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/goals/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "goals",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Goal id."
+                }
+              ]
+            },
+            "description": "Owner only. Other people's goals (including for admins) answer 404."
+          }
+        },
+        {
+          "name": "Update one of my goals",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/goals/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "goals",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Goal id."
+                }
+              ]
+            },
+            "description": "Owner only (404 otherwise). Any subset of the create fields; unknown fields are rejected. The dates are checked after merging with the saved goal (`endDate` on or after `startDate`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetCount\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete one of my goals",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/goals/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "goals",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Goal id."
+                }
+              ]
+            },
+            "description": "Owner only (404 otherwise)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Activity tracking",
+      "item": [
+        {
+          "name": "List my completed activities",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/activity",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "activity"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": "Page number, starting at 1."
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20",
+                  "disabled": true,
+                  "description": "Items per page."
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true,
+                  "description": "First day to include (YYYY-MM-DD). Must not be after `to`."
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Last day to include (YYYY-MM-DD)."
+                },
+                {
+                  "key": "activityType",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Only this activity type."
+                },
+                {
+                  "key": "habitId",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Only completions of this habit."
+                }
+              ],
+              "variable": []
+            },
+            "description": "Any authenticated user. Only the caller's own completions, newest first. Filter by date range, activity type or habit."
+          }
+        },
+        {
+          "name": "Record a habit completion",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/activity",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "activity"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Any authenticated user, for habits they can see (habit-service decides, using the caller's token). One\ncompletion per person, habit and day. `completedOn` defaults to today (UTC) and may be at most 2 days in the\npast and 1 day ahead (time zones ahead of UTC). Archived habits cannot be completed (400).\n\nAnswers **201** for a new completion and **200** (message \"Already recorded\") for a repeat, which changes\nnothing. A new completion updates the streak and publishes `ActivityCompleted` (scores challenges, feeds\ninsights and recommendations) and, on streak milestones (3, 7, 14, 30, 60, 100 days), `StreakMilestone`.\nIf habit-service is down the endpoint answers 502/503.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"habitId\": \"d76ebb97-a677-49ea-8041-845120e0671e\",\n  \"completedOn\": \"2026-11-28\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List my streaks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/streaks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "streaks"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Any authenticated user. One entry per habit the caller has completed, own data only. Not paged. A lapsed streak (last completion before yesterday) shows `current: 0` and `active: false`."
+          }
+        },
+        {
+          "name": "Get my streak for one habit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/streaks/:habitId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "streaks",
+                ":habitId"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "habitId",
+                  "value": "",
+                  "description": "Habit id."
+                }
+              ]
+            },
+            "description": "Any authenticated user, own data only. 404 if the caller has never completed this habit."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Challenges",
+      "item": [
+        {
+          "name": "List challenges",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/challenges",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "challenges"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": "Page number, starting at 1."
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20",
+                  "disabled": true,
+                  "description": "Items per page."
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Only challenges in this state (computed from the dates, UTC)."
+                },
+                {
+                  "key": "activityType",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Only this activity type."
+                }
+              ],
+              "variable": []
+            },
+            "description": "Any authenticated user. Admins see all challenges; everyone else sees company-wide challenges (`teamId: null`) and challenges of teams they belong to or manage. Sorted by start date, newest first."
+          }
+        },
+        {
+          "name": "Create a challenge",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/challenges",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "challenges"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Managers and admins. Managers may only create challenges for a team they manage (`teamId` required, otherwise\n403). Admins may create company-wide challenges (`teamId` null) or for any team. `endDate` must not be in the\npast and a challenge lasts at most 366 days. Badge rules (max 10, unique names) can be included. Publishes\n`ChallengeCreated`, which notifies the team (or everyone for company-wide challenges). Employees get 403.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"December step-up\",\n  \"description\": \"Most steps logged wins\",\n  \"activityType\": \"steps\",\n  \"startDate\": \"2026-12-01\",\n  \"endDate\": \"2026-12-14\",\n  \"teamId\": \"f42b2717-ea47-4e6b-a790-0cd6ff75ca79\",\n  \"badgeRules\": [\n    {\n      \"name\": \"First steps\",\n      \"metric\": \"completions\",\n      \"threshold\": 1\n    },\n    {\n      \"name\": \"One week strong\",\n      \"metric\": \"streak\",\n      \"threshold\": 7\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get a challenge with badge rules and my progress",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/challenges/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "challenges",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Challenge id."
+                }
+              ]
+            },
+            "description": "Any authenticated user who can see the challenge (404 otherwise). Includes badge rules, the caller's own score and earned badges (`me`, null if not joined) and, once the challenge has ended, the winners: participants see individual winners, everyone else only winning teams."
+          }
+        },
+        {
+          "name": "Edit a challenge",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/challenges/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "challenges",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Challenge id."
+                }
+              ]
+            },
+            "description": "Managers and admins only (employees get 403), and of those only the challenge's creator or an admin (others who can see the challenge get 403, others who cannot get 404). Only `title`, `description` and `endDate` can change. A completed challenge cannot be changed (400); `endDate` must not be before the start date or today.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"endDate\": \"2026-12-20\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete a challenge",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/challenges/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "challenges",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Challenge id."
+                }
+              ]
+            },
+            "description": "Managers and admins only (employees get 403), and of those only the challenge's creator or an admin (403 for other managers; 404 if the challenge is not visible to the caller)."
+          }
+        },
+        {
+          "name": "Add a badge rule to a challenge",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/challenges/:id/badge-rules",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "challenges",
+                ":id",
+                "badge-rules"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Challenge id."
+                }
+              ]
+            },
+            "description": "The challenge's creator or an admin (employees get 403). A participant earns the badge when their score (`metric: completions`) or current streak (`metric: streak`) reaches `threshold`. Badge names are unique within a challenge (409). Completed challenges cannot be changed (400).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ten up\",\n  \"metric\": \"completions\",\n  \"threshold\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Join a challenge",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/challenges/:id/join",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "challenges",
+                ":id",
+                "join"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Challenge id."
+                }
+              ]
+            },
+            "description": "Employees and managers (admins get 403: they never take part, so they never see individual scores). The body is\noptional. For a team challenge the caller must be in that team (403). For a company-wide challenge the caller\ncompetes for `teamId` (must be one of their teams, else 403), defaulting to their first team. Joining twice is\nidempotent (`alreadyJoined: true`). Ended challenges answer 400.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teamId\": \"f42b2717-ea47-4e6b-a790-0cd6ff75ca79\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Leave a challenge",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/challenges/:id/join",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "challenges",
+                ":id",
+                "join"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Challenge id."
+                }
+              ]
+            },
+            "description": "Any authenticated user who joined it. 404 if not joined; 400 if the challenge has ended."
+          }
+        },
+        {
+          "name": "Mark today as done in a challenge",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/challenges/:id/check-in",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "challenges",
+                ":id",
+                "check-in"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Challenge id."
+                }
+              ]
+            },
+            "description": "\"I did it today.\" Gives the caller **one point per day** in this challenge. Joining only enrols; points come from\nchecking in (or from completing a matching habit). No body. Safe to repeat: a second call on the same day answers\n200 with `alreadyCheckedIn: true` and changes nothing. The day is the server's UTC day. The check-in also counts\ntowards the challenge's badges (total points, and days in a row).\n\nEmployees and managers who have joined. Admins get 403. Not joined: 409. Upcoming or ended challenge: 400.\nChallenges the caller cannot see answer 404.\n"
+          }
+        },
+        {
+          "name": "Challenge leaderboard (individual or team)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/challenges/:id/leaderboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "challenges",
+                ":id",
+                "leaderboard"
+              ],
+              "query": [
+                {
+                  "key": "view",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Which board to return."
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Challenge id."
+                }
+              ]
+            },
+            "description": "Any authenticated user who can see the challenge. `view=team` is available to everyone (teams ranked by total\nscore; participants without a team are left out). `view=individual` is **only for participants**; anyone else,\nincluding managers who have not joined and all admins, gets 403. Without `view`, participants get the individual\nboard and everyone else the team board. Ties share a rank (1, 1, 3); the earlier scorer is listed first.\n`winners` (rank 1 with a score above 0) is only filled once the challenge has ended.\n"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Insights",
+      "item": [
+        {
+          "name": "Role-aware analytics dashboard",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/insights/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "insights",
+                "dashboard"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true,
+                  "description": "First day of the range (YYYY-MM-DD). Defaults to 29 days before `to` (a 30-day range)."
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Last day of the range (YYYY-MM-DD, inclusive). Defaults to today (UTC). The range may span at most 366 days and `from` must not be after `to`."
+                },
+                {
+                  "key": "activityType",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Only this activity type."
+                },
+                {
+                  "key": "granularity",
+                  "value": "day",
+                  "disabled": true,
+                  "description": "Bucket size of the `series`. Weeks start on Monday (`period` is the Monday); months are `YYYY-MM`."
+                }
+              ],
+              "variable": []
+            },
+            "description": "Any authenticated user; the content depends on the role. **Employee**: own summary (`me`) only; `teams` is always\nempty because employees never get team analytics. **Manager**: own summary plus the teams they manage. **Admin**: team summaries only (managed and\nmember teams), no `me`. Every team summary is **suppressed** (no numbers at all) when fewer distinct people than\nthe minimum group size (default 1) contributed in the range; only counts are ever returned, never identities. Default range is the last 30\ndays (UTC); the range may not exceed 366 days.\n"
+          }
+        },
+        {
+          "name": "My own activity summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/insights/me/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "insights",
+                "me",
+                "summary"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true,
+                  "description": "First day of the range (YYYY-MM-DD). Defaults to 29 days before `to` (a 30-day range)."
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Last day of the range (YYYY-MM-DD, inclusive). Defaults to today (UTC). The range may span at most 366 days and `from` must not be after `to`."
+                },
+                {
+                  "key": "activityType",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Only this activity type."
+                },
+                {
+                  "key": "granularity",
+                  "value": "day",
+                  "disabled": true,
+                  "description": "Bucket size of the `series`. Weeks start on Monday (`period` is the Monday); months are `YYYY-MM`."
+                }
+              ],
+              "variable": []
+            },
+            "description": "Any authenticated user. Always the caller's own data; there is no way to ask for another person's summary. Includes completions, active days, consistency (share of days in the range with a completion), totals by activity type and a time series."
+          }
+        },
+        {
+          "name": "Aggregated summary for a team",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/insights/teams/:teamId/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "insights",
+                "teams",
+                ":teamId",
+                "summary"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true,
+                  "description": "First day of the range (YYYY-MM-DD). Defaults to 29 days before `to` (a 30-day range)."
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Last day of the range (YYYY-MM-DD, inclusive). Defaults to today (UTC). The range may span at most 366 days and `from` must not be after `to`."
+                },
+                {
+                  "key": "activityType",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Only this activity type."
+                },
+                {
+                  "key": "granularity",
+                  "value": "day",
+                  "disabled": true,
+                  "description": "Bucket size of the `series`. Weeks start on Monday (`period` is the Monday); months are `YYYY-MM`."
+                }
+              ],
+              "variable": [
+                {
+                  "key": "teamId",
+                  "value": "",
+                  "description": "Team id."
+                }
+              ]
+            },
+            "description": "The manager of that team and admins only. **Employees always get 403**, even for their own team: they see their own\nanalytics (`/api/insights/me/summary`), never a team's. Everyone else gets 403 too. Applies to **every** role: when\nfewer distinct people than the minimum group size (default 1, so: nobody) contributed in the range the response\nis `suppressed: true` with no numbers at all.\nAggregates only; individual identities are never returned.\n"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "My notification feed",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": "Page number, starting at 1."
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20",
+                  "disabled": true,
+                  "description": "Items per page."
+                },
+                {
+                  "key": "unread",
+                  "value": "",
+                  "disabled": true,
+                  "description": "`true` returns only unread notifications, `false` (default) returns all."
+                }
+              ],
+              "variable": []
+            },
+            "description": "Any authenticated user. Returns notifications addressed to the caller, to one of their teams (members and the team's manager), or to everyone, newest first, each with a per-user `read` flag."
+          }
+        },
+        {
+          "name": "Number of unread notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/unread-count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "unread-count"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Any authenticated user. Polled by the frontend for the navbar badge."
+          }
+        },
+        {
+          "name": "Mark all my notifications as read",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/read-all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "read-all"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Any authenticated user. No body. Returns how many notifications were newly marked as read."
+          }
+        },
+        {
+          "name": "Mark one notification as read",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/:id/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                ":id",
+                "read"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Notification id."
+                }
+              ]
+            },
+            "description": "Any authenticated user. 404 if the notification does not exist or is not addressed to the caller (their own, their teams' or a broadcast). Idempotent."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recommendations",
+      "item": [
+        {
+          "name": "My habit timing recommendations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/recommendations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "recommendations"
+              ],
+              "query": [
+                {
+                  "key": "tzOffsetMinutes",
+                  "value": "0",
+                  "disabled": true,
+                  "description": "The caller's time zone offset exactly like JavaScript's `new Date().getTimezoneOffset()`: UTC minus local time, in"
+                }
+              ],
+              "variable": []
+            },
+            "description": "Any authenticated user. For each habit the caller completes, the service learns **when** (from\n`ActivityCompleted` events) and suggests a 2-hour window plus a reminder time. Only the caller's own completion\ndata is used; nothing about other people.\n\nA habit appears in `items` after its **first completion** and as long as **at least half of its completions fall\ninside one 2-hour window** (with one completion that is always true). The window starts at the first real\ncompletion inside the best-scoring window. `learning` lists habits that have fewer completions than the\nminimum (`have` of `need`); with the minimum at 1 it is normally empty. Habits with several completions but no\nclear time pattern appear in neither list.\n\nA suggestion the user **dismissed** stays hidden for **14 days**, after which it may come back with fresher\ndata. An **accepted** suggestion stays in `items` with `status: accepted` and its `reminderTime`.\n\n`tzOffsetMinutes` converts UTC completion times to the user's local clock and follows JavaScript's\n`Date.getTimezoneOffset()` exactly: **UTC minus local time, in minutes**, so zones east of UTC are negative\n(India, UTC+05:30, is `-330`; New York in winter, UTC-05:00, is `300`). It must be an integer multiple of 15\nbetween -840 and 840 and defaults to 0. All times in the response (`windowStart`, `windowEnd`, `suggestedTime`)\nare local `HH:MM` for that offset.\n"
+          }
+        },
+        {
+          "name": "Accept a recommendation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/recommendations/:habitId/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "recommendations",
+                ":habitId",
+                "accept"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "habitId",
+                  "value": "",
+                  "description": "Habit id."
+                }
+              ]
+            },
+            "description": "Any authenticated user, own data only. Recomputes the suggestion for the caller's time zone and stores the\nreminder time (`suggestedTime`) as accepted. The body is optional; `tzOffsetMinutes` follows JavaScript's\n`getTimezoneOffset()` (UTC minus local, minutes, multiple of 15, India is `-330`) and defaults to 0. Answers 404\nwhen there is no recommendation for this habit yet (no completions yet or no clear time pattern).\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tzOffsetMinutes\": -330\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Dismiss a recommendation",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/recommendations/:habitId/dismiss",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "recommendations",
+                ":habitId",
+                "dismiss"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "habitId",
+                  "value": "",
+                  "description": "Habit id."
+                }
+              ]
+            },
+            "description": "Any authenticated user, own data only. No body. Hides the suggestion for 14 days; after that it may reappear with fresher data. 404 when the caller has no timing data for the habit."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Internal (service to service)",
+      "item": [
+        {
+          "name": "Deliver a domain event to a consumer service",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-internal-key",
+                "value": "{{internalKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{serviceBase}}/internal/events",
+              "host": [
+                "{{serviceBase}}"
+              ],
+              "path": [
+                "internal",
+                "events"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Service to service only (event-tracking-service locally, the event-router Lambda in AWS). Requires the\n`x-internal-key` header (401 `Invalid internal key` otherwise). Not routed through the same-origin `/api` proxy\nor the ALB; call a service port directly. Delivery is at-least-once, so consumers dedupe on `id`.\n\nThe same path exists on four services, each consuming different event types and answering a different `data`:\n\n| Service (port) | Consumes | `data` in the 200 answer |\n|---|---|---|\n| challenge-service (4003) | `ActivityCompleted`: scores matching active challenges, awards badges | `{ duplicate, scored, badges }` |\n| insight-service (4005) | `ActivityCompleted`: adds to team/user aggregates | `{ duplicate }` |\n| notification-service (4006) | `StreakMilestone`, `BadgeAwarded`, `ChallengeCreated`, `ChallengeEndingSoon` | `{ created, ignored }` |\n| recommendation-service (4007) | `ActivityCompleted`: counts the completion in a 15-minute time-of-day bucket for that person and habit | `{ counted, duplicate }` |\n\nEvent types a service does not consume are acknowledged with **202** `{ ignored: true, type }`. A malformed\nenvelope or payload answers 400. recommendation-service also rejects an unparsable `occurredAt` (400). The\nrecommendation service stores only the UTC time-of-day bucket, never more.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"5f6f3f0e-5a0d-4d3b-9f43-9a3d9b1f1c11\",\n  \"type\": \"ActivityCompleted\",\n  \"occurredAt\": \"2026-11-28T16:34:29.589Z\",\n  \"data\": {\n    \"userId\": \"6c3957cf-3045-4789-946c-051a4a06b26b\",\n    \"userName\": \"Alpha Employee 1\",\n    \"teamIds\": [\n      \"f42b2717-ea47-4e6b-a790-0cd6ff75ca79\"\n    ],\n    \"habitId\": \"d76ebb97-a677-49ea-8041-845120e0671e\",\n    \"activityType\": \"steps\",\n    \"completedOn\": \"2026-11-28\",\n    \"currentStreak\": 4\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Send \"challenge ending soon\" reminders",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-internal-key",
+                "value": "{{internalKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{serviceBase}}/internal/reminders/run",
+              "host": [
+                "{{serviceBase}}"
+              ],
+              "path": [
+                "internal",
+                "reminders",
+                "run"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Service to service only (the daily reminder Lambda, or `curl` locally). Requires the `x-internal-key` header.\nOnly exists on challenge-service (port 4003). Publishes a `ChallengeEndingSoon` event for every participant of\na challenge that ends within the next 2 days. The event id is fixed per challenge and person, so re-running it\nnever notifies anyone twice. No body.\n",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Liveness probe",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{serviceBase}}/health",
+              "host": [
+                "{{serviceBase}}"
+              ],
+              "path": [
+                "health"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Public and not rate limited. Served by every service on its own port (4001 to 4007) with the service name in the body; not routed through `/api`. Used by the load balancer.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Readiness probe (checks Postgres)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{serviceBase}}/health/ready",
+              "host": [
+                "{{serviceBase}}"
+              ],
+              "path": [
+                "health",
+                "ready"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Public and not rate limited. Served by every service on its own port. Checks the PostgreSQL connection and answers 503 with code `NOT_READY` (and the check results in `error.details`) when it is unreachable.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
