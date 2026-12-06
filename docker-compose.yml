@@ -1,0 +1,80 @@
+# Local development stack. Copy .env.example to .env first.
+# Build context for every service is this directory (npm workspaces).
+x-service: &service
+  env_file: .env
+  depends_on:
+    postgres:
+      condition: service_healthy
+  environment: &service-env
+    NODE_ENV: development
+    DATABASE_URL: postgres://${POSTGRES_USER:-teampulse}:${POSTGRES_PASSWORD:-teampulse}@postgres:5432/${POSTGRES_DB:-teampulse}
+    DYNAMODB_ENDPOINT: http://dynamodb:8000
+    HABIT_SERVICE_URL: http://habit-service:4002
+    CHALLENGE_SERVICE_URL: http://challenge-service:4003
+    INSIGHT_SERVICE_URL: http://insight-service:4005
+    NOTIFICATION_SERVICE_URL: http://notification-service:4006
+    RECOMMENDATION_SERVICE_URL: http://recommendation-service:4007
+    AWS_ACCESS_KEY_ID: local
+    AWS_SECRET_ACCESS_KEY: local
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-teampulse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-teampulse}
+      POSTGRES_DB: ${POSTGRES_DB:-teampulse}
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-teampulse}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  dynamodb:
+    image: amazon/dynamodb-local:latest
+    command: ["-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb"]
+    ports:
+      - "8000:8000"
+
+  identity-service:
+    <<: *service
+    build: { context: ., dockerfile: identity-service/Dockerfile }
+    ports: ["4001:4001"]
+
+  habit-service:
+    <<: *service
+    build: { context: ., dockerfile: habit-service/Dockerfile }
+    ports: ["4002:4002"]
+
+  challenge-service:
+    <<: *service
+    build: { context: ., dockerfile: challenge-service/Dockerfile }
+    ports: ["4003:4003"]
+
+  event-tracking-service:
+    <<: *service
+    build: { context: ., dockerfile: event-tracking-service/Dockerfile }
+    ports: ["4004:4004"]
+
+  insight-service:
+    <<: *service
+    build: { context: ., dockerfile: insight-service/Dockerfile }
+    ports: ["4005:4005"]
+
+  notification-service:
+    <<: *service
+    build: { context: ., dockerfile: notification-service/Dockerfile }
+    ports: ["4006:4006"]
+
+  recommendation-service:
+    <<: *service
+    build: { context: ., dockerfile: recommendation-service/Dockerfile }
+    ports: ["4007:4007"]
+
+volumes:
+  pgdata:
