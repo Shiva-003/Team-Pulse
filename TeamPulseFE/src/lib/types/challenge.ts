@@ -40,8 +40,19 @@ export interface Winner {
 export interface ChallengeDetail extends Challenge {
   badgeRules: BadgeRule[];
   /** Present only for participants. */
-  me: { score: number; badges: string[] } | null;
+  me: { score: number; badges: string[]; checkedInToday: boolean } | null;
   winners: Winner[];
+}
+
+/** Answer to "I did it today". Safe to repeat: `alreadyCheckedIn` is then true and nothing changes. */
+export interface CheckInResult {
+  challengeId: string;
+  checkedInToday: true;
+  alreadyCheckedIn: boolean;
+  score: number;
+  /** Days in a row, null when today was already counted. */
+  streak: number | null;
+  newBadges: string[];
 }
 
 export interface NewChallenge {

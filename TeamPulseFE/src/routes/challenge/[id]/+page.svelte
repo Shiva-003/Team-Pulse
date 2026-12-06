@@ -85,8 +85,24 @@
     busy = true;
     try {
       await challengeService.join(data.id);
-      toast.success('You joined this challenge. Points count from now on.');
+      toast.success('You joined this challenge. Press "Mark today as done" each day to earn points.');
       view = null;
+      await load(data.id);
+    } catch (err) {
+      toast.fromError(err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function checkIn() {
+    busy = true;
+    try {
+      const result = await challengeService.checkIn(data.id);
+      if (result.alreadyCheckedIn) toast.info('You already checked in today.');
+      else if (result.newBadges.length > 0)
+        toast.success(`Done for today! You earned: ${result.newBadges.join(', ')}.`);
+      else toast.success(`Done for today! You now have ${pluralize(result.score, 'point')}.`);
       await load(data.id);
     } catch (err) {
       toast.fromError(err);
@@ -226,6 +242,13 @@
       <div class="actions">
         {#if joined}
           <span class="chip chip-success">You are taking part · {detail.me?.score ?? 0} points</span>
+          {#if detail.status === 'active'}
+            {#if detail.me?.checkedInToday}
+              <span class="chip chip-success">✓ Done for today</span>
+            {:else}
+              <button type="button" class="btn" disabled={busy} onclick={checkIn}>Mark today as done</button>
+            {/if}
+          {/if}
           {#if detail.status !== 'completed'}
             <button type="button" class="btn btn-secondary btn-small" disabled={busy} onclick={leave}
               >Leave</button

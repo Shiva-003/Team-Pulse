@@ -18,11 +18,13 @@
   import { addDays, daysBetween, formatRange, toDay } from '$lib/utils/date';
   import { formatPercent, pluralize } from '$lib/utils/formatters';
   import { hasPersonalView } from '$lib/utils/role';
-  import { allMyTeams, type TeamOption } from '$lib/utils/teams';
+  import { allMyTeams, managedTeams, type TeamOption } from '$lib/utils/teams';
 
   const MAX_DAYS = 366;
   const user = $derived(auth.user!);
   const hasPersonal = $derived(hasPersonalView(user));
+  /** Team results are for managers and admins. Employees only see their own analytics. */
+  const showTeams = $derived(user.role !== 'employee');
 
   let from = $state(addDays(toDay(), -29));
   let to = $state(toDay());
@@ -79,9 +81,11 @@
       } catch {
         teamOptions = allMyTeams(user);
       }
-    } else {
-      teamOptions = allMyTeams(user);
+    } else if (showTeams) {
+      // managers see the teams they manage
+      teamOptions = managedTeams(user);
     }
+    // employees get no team list: they only see their own analytics
     selectedTeam = teamOptions[0]?.id ?? '';
     void loadChallenges();
     await refresh();
@@ -136,26 +140,28 @@
     </section>
   {/if}
 
-  <section class="section" aria-labelledby="team-title">
-    <div class="page-header">
-      <h2 id="team-title">Team results</h2>
-      {#if teamOptions.length > 1}
-        <div class="field">
-          <label for="a-team">Team</label>
-          <select id="a-team" class="input" bind:value={selectedTeam} onchange={refresh}>
-            {#each teamOptions as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
-          </select>
-        </div>
+  {#if showTeams}
+    <section class="section" aria-labelledby="team-title">
+      <div class="page-header">
+        <h2 id="team-title">Team results</h2>
+        {#if teamOptions.length > 1}
+          <div class="field">
+            <label for="a-team">Team</label>
+            <select id="a-team" class="input" bind:value={selectedTeam} onchange={refresh}>
+              {#each teamOptions as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+            </select>
+          </div>
+        {/if}
+      </div>
+      {#if teamOptions.length === 0}
+        <div class="card"><p class="muted">You do not manage a team yet.</p></div>
+      {:else if insights.team}
+        <TeamSummaryPanel summary={insights.team} {teamName} />
+      {:else if insights.loading}
+        <Skeleton height="16rem" label="Loading…" />
       {/if}
-    </div>
-    {#if teamOptions.length === 0}
-      <div class="card"><p class="muted">You are not connected to a team yet.</p></div>
-    {:else if insights.team}
-      <TeamSummaryPanel summary={insights.team} {teamName} />
-    {:else if insights.loading}
-      <Skeleton height="16rem" label="Loading…" />
-    {/if}
-  </section>
+    </section>
+  {/if}
 
   <section class="card section" aria-labelledby="ch-title">
     <h2 id="ch-title">Challenge participation</h2>

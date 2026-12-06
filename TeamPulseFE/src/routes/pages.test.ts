@@ -31,6 +31,7 @@ vi.mock('$lib/services/challengeService', () => ({
     get: vi.fn(),
     leaderboard: vi.fn(),
     join: vi.fn(),
+    checkIn: vi.fn(),
     leave: vi.fn(),
     remove: vi.fn(),
     create: vi.fn(),
@@ -243,7 +244,7 @@ describe('challenge detail page', () => {
     cs.get.mockResolvedValue(
       challengeDetail({
         joined: true,
-        me: { score: 6, badges: ['Starter'] },
+        me: { score: 6, badges: ['Starter'], checkedInToday: false },
         badgeRules: [{ id: 'r', name: 'Starter', metric: 'completions', threshold: 5 }],
       }),
     );
@@ -269,6 +270,86 @@ describe('challenge detail page', () => {
     await type.click(screen.getByRole('button', { name: 'Teams' }));
     await waitFor(() => expect(cs.leaderboard).toHaveBeenLastCalledWith(id, 'team'));
     expect(await screen.findByRole('columnheader', { name: 'Participants' })).toBeInTheDocument();
+  });
+
+  describe('marking today as done', () => {
+    const board = {
+      challengeId: id,
+      view: 'individual' as const,
+      status: 'active' as const,
+      entries: [],
+      winners: [],
+    };
+
+    it('joining only enrols: a participant earns a point by pressing "Mark today as done"', async () => {
+      cs.get.mockResolvedValueOnce(challengeDetail({ me: { score: 0, badges: [], checkedInToday: false } }));
+      cs.get.mockResolvedValue(challengeDetail({ me: { score: 1, badges: [], checkedInToday: true } }));
+      cs.leaderboard.mockResolvedValue(board);
+      cs.checkIn.mockResolvedValue({
+        challengeId: id,
+        checkedInToday: true,
+        alreadyCheckedIn: false,
+        score: 1,
+        streak: 1,
+        newBadges: [],
+      });
+      render(ChallengeDetailPage, { data: { id } });
+      expect(await screen.findByText(/You are taking part · 0 points/)).toBeInTheDocument();
+      expect(screen.queryByText(/Done for today/)).toBeNull();
+      await type.click(screen.getByRole('button', { name: 'Mark today as done' }));
+      await waitFor(() => expect(cs.checkIn).toHaveBeenCalledWith(id));
+      expect(await screen.findByText(/You are taking part · 1 points/)).toBeInTheDocument();
+      expect(screen.getByText('✓ Done for today')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Mark today as done' })).toBeNull();
+      expect(toastTexts().join()).toContain('Done for today');
+    });
+
+    it('already checked in today: shows the done state and no button', async () => {
+      cs.get.mockResolvedValue(challengeDetail({ me: { score: 3, badges: [], checkedInToday: true } }));
+      cs.leaderboard.mockResolvedValue(board);
+      render(ChallengeDetailPage, { data: { id } });
+      expect(await screen.findByText('✓ Done for today')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Mark today as done' })).toBeNull();
+    });
+
+    it('announces a badge earned by the check-in', async () => {
+      cs.get.mockResolvedValue(challengeDetail({ me: { score: 4, badges: [], checkedInToday: false } }));
+      cs.leaderboard.mockResolvedValue(board);
+      cs.checkIn.mockResolvedValue({
+        challengeId: id,
+        checkedInToday: true,
+        alreadyCheckedIn: false,
+        score: 5,
+        streak: 5,
+        newBadges: ['Starter'],
+      });
+      render(ChallengeDetailPage, { data: { id } });
+      await type.click(await screen.findByRole('button', { name: 'Mark today as done' }));
+      await waitFor(() => expect(toastTexts().join()).toContain('You earned: Starter'));
+    });
+
+    it('is not offered to people who have not joined, on upcoming challenges, or to admins', async () => {
+      cs.leaderboard.mockResolvedValue(board);
+      cs.get.mockResolvedValue(challengeDetail());
+      const first = render(ChallengeDetailPage, { data: { id } });
+      await screen.findByText('May Steps');
+      expect(screen.queryByRole('button', { name: 'Mark today as done' })).toBeNull();
+      first.unmount();
+
+      cs.get.mockResolvedValue(
+        challengeDetail({ status: 'upcoming', me: { score: 0, badges: [], checkedInToday: false } }),
+      );
+      const second = render(ChallengeDetailPage, { data: { id } });
+      await screen.findByText(/You are taking part/);
+      expect(screen.queryByRole('button', { name: 'Mark today as done' })).toBeNull();
+      second.unmount();
+
+      auth.setUser(user({ role: 'admin', teamIds: [], managedTeamIds: [] }));
+      cs.get.mockResolvedValue(challengeDetail());
+      render(ChallengeDetailPage, { data: { id } });
+      await screen.findByText('May Steps');
+      expect(screen.queryByRole('button', { name: 'Mark today as done' })).toBeNull();
+    });
   });
 
   it('a non-participant sees team standings only, with no view toggle', async () => {
@@ -397,7 +478,7 @@ describe('dashboard page', () => {
     is.dashboard.mockResolvedValue({
       role: 'employee',
       range,
-      teams: [suppressed],
+      teams: [],
       me: {
         range,
         granularity: 'day',
@@ -413,6 +494,8 @@ describe('dashboard page', () => {
     expect(await screen.findByRole('heading', { name: 'Your consistency' })).toBeInTheDocument();
     expect(await screen.findByRole('img', { name: 'Walk 20: 50%' })).toBeInTheDocument();
     expect(screen.getByText('6 of 30 days')).toBeInTheDocument();
+    // employees see only their own data, never a team section
+    expect(screen.queryByRole('heading', { name: /^Teams?$|^Your team$/ })).toBeNull();
   });
 
   it('shows an error without crashing when the insights service fails', async () => {
@@ -423,7 +506,7 @@ describe('dashboard page', () => {
 });
 
 describe('analytics page', () => {
-  it("loads the employee's own summary and their team with the chosen filters", async () => {
+  it("loads only the employee's own summary, with the chosen filters, and never a team's", async () => {
     is.mySummary.mockResolvedValue({
       range,
       granularity: 'week',
@@ -433,17 +516,11 @@ describe('analytics page', () => {
       byType: {},
       series: [],
     });
-    is.teamSummary.mockResolvedValue({
-      teamId: TEAM_A,
-      range,
-      suppressed: true,
-      reason: 'below_minimum_group_size',
-      minGroupSize: 5,
-    });
     render(AnalyticsPage);
     await waitFor(() =>
-      expect(is.teamSummary).toHaveBeenCalledWith(TEAM_A, expect.objectContaining({ granularity: 'day' })),
+      expect(is.mySummary).toHaveBeenCalledWith(expect.objectContaining({ granularity: 'day' })),
     );
+    expect(screen.queryByRole('heading', { name: 'Team results' })).toBeNull();
     await type.selectOptions(screen.getByLabelText('Group by'), 'week');
     await type.selectOptions(screen.getByLabelText('Activity type'), 'sleep');
     await waitFor(() =>
@@ -451,6 +528,7 @@ describe('analytics page', () => {
         expect.objectContaining({ granularity: 'week', activityType: 'sleep' }),
       ),
     );
+    expect(is.teamSummary).not.toHaveBeenCalled();
   });
 
   it('managers also load their own summary; admins never do', async () => {

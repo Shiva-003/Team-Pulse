@@ -2,6 +2,7 @@ import type {
   BadgeRule,
   Challenge,
   ChallengeDetail,
+  CheckInResult,
   ChallengeStatus,
   Leaderboard,
   LeaderboardView,
@@ -28,6 +29,8 @@ export const challengeService = {
       `/challenges/${id}/join`,
       teamId ? { teamId } : {},
     ),
+  // "I did it today": one point per day, joining alone scores nothing.
+  checkIn: (id: string) => api.post<CheckInResult>(`/challenges/${id}/check-in`, {}),
   leave: (id: string) => api.delete<{ challengeId: string; joined: false }>(`/challenges/${id}/join`),
 
   // Without `view` the server picks one: individual for participants, team for everyone else.

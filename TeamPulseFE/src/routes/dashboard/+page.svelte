@@ -162,26 +162,26 @@
     </p>
   {/if}
 
-  <section class="section" aria-labelledby="teams-title">
-    <h2 id="teams-title">{isEmployee ? 'Your team' : 'Teams'}</h2>
-    {#if insights.loading && !insights.dashboard}
-      <Skeleton height="16rem" label="Loading…" />
-    {:else if teams.length === 0}
-      <div class="card">
-        <p class="muted">
-          {isEmployee
-            ? 'You are not in a team yet.'
-            : user.role === 'manager'
-              ? 'You do not manage a team yet.'
-              : 'There are no teams yet.'} An administrator can set this up.
-        </p>
-      </div>
-    {:else}
-      {#each teams as summary (summary.teamId)}
-        <TeamSummaryPanel {summary} />
-      {/each}
-    {/if}
-  </section>
+  <!-- team results are for managers and admins only; employees see their own data above -->
+  {#if !isEmployee}
+    <section class="section" aria-labelledby="teams-title">
+      <h2 id="teams-title">Teams</h2>
+      {#if insights.loading && !insights.dashboard}
+        <Skeleton height="16rem" label="Loading…" />
+      {:else if teams.length === 0}
+        <div class="card">
+          <p class="muted">
+            {user.role === 'manager' ? 'You do not manage a team yet.' : 'There are no teams yet.'} An administrator
+            can set this up.
+          </p>
+        </div>
+      {:else}
+        {#each teams as summary (summary.teamId)}
+          <TeamSummaryPanel {summary} />
+        {/each}
+      {/if}
+    </section>
+  {/if}
 
   <section class="card section" aria-labelledby="active-title">
     <div class="page-header">
